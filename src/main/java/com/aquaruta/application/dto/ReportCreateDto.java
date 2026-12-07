@@ -2,6 +2,8 @@ package com.aquaruta.application.dto;
 
 import com.aquaruta.domain.model.ReportType;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -17,8 +19,8 @@ public record ReportCreateDto(
         @NotBlank String description,
 
         @Schema(description = "Latitud del incidente", example = "17.9890")
-        @NotNull Double latitude,
+        @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
 
         @Schema(description = "Longitud del incidente", example = "-92.9250")
-        @NotNull Double longitude
+        @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude
 ) {}

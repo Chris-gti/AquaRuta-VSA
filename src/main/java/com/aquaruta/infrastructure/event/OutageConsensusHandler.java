@@ -4,9 +4,7 @@ import com.aquaruta.domain.event.OutageClusterConfirmedEvent;
 import com.aquaruta.domain.event.OutageEventPublisherPort;
 import com.aquaruta.domain.event.OutageReportEvent;
 import com.aquaruta.domain.model.CitizenReport;
-import com.aquaruta.domain.model.GeoPoint;
 import com.aquaruta.domain.model.ReportStatus;
-import com.aquaruta.domain.model.ReportType;
 import com.aquaruta.domain.model.ValidatedAlert;
 import com.aquaruta.domain.repository.CitizenReportRepositoryPort;
 import com.aquaruta.domain.repository.ValidatedAlertRepositoryPort;
@@ -25,10 +23,10 @@ import java.util.UUID;
 /**
  * Gestor del consenso espacio-temporal para la validación de reportes ciudadanos.
  * <p>
- * Implementa el patrón Observer escuchando {@link OutageReportEvent}. Aplica la fórmula
- * de Haversine para evaluar si se cumple el quórum de al menos 3 reportes en un radio
- * de 200 metros dentro de una ventana de 2 horas. Al confirmarse, eleva el estado a
- * {@link ValidatedAlert} y emite {@link OutageClusterConfirmedEvent}.
+ * Implementa el patrón Observer escuchando {@link OutageReportEvent}. Delega a PostGIS
+ * el filtrado espacio-temporal para evaluar si se cumple el quórum de al menos 3 reportes
+ * en un radio de 200 metros dentro de una ventana de 2 horas. Al confirmarse, crea o actualiza
+ * la {@link ValidatedAlert} activa existente y emite {@link OutageClusterConfirmedEvent}.
  * </p>
  *
  * @author AquaRuta VSA Engineering Team
@@ -62,7 +60,7 @@ public class OutageConsensusHandler {
     }
 
     /**
-     * Escucha el evento de nuevo reporte y ejecuta el algoritmo de agrupamiento (Clustering).
+     * Escucha el evento de nuevo reporte y ejecuta el algoritmo de agrupamiento espacial.
      *
      * @param event Evento con el reporte recién ingresado
      */
@@ -73,17 +71,13 @@ public class OutageConsensusHandler {
                 incoming.getId(), incoming.getReportType(), incoming.getLatitude(), incoming.getLongitude());
 
         Instant windowThreshold = Instant.now().minus(Duration.ofHours(windowHours));
-        List<CitizenReport> recentReports = reportRepository.findRecentActiveReports(incoming.getReportType(), windowThreshold);
-
-        GeoPoint targetPoint = incoming.toGeoPoint();
-        List<CitizenReport> clusteredReports = new ArrayList<>();
-
-        for (CitizenReport candidate : recentReports) {
-            double distance = targetPoint.distanceTo(candidate.toGeoPoint());
-            if (distance <= quorumRadiusMeters) {
-                clusteredReports.add(candidate);
-            }
-        }
+        List<CitizenReport> clusteredReports = new ArrayList<>(reportRepository.findNearbyReports(
+                incoming.getLatitude(),
+                incoming.getLongitude(),
+                quorumRadiusMeters,
+                incoming.getReportType(),
+                windowThreshold
+        ));
 
         // Si el reporte entrante aún no estaba en la lista de persistidos
         if (clusteredReports.stream().noneMatch(r -> r.getId().equals(incoming.getId()))) {
@@ -93,44 +87,72 @@ public class OutageConsensusHandler {
         log.debug("Encontrados {} reportes en radio de {}m para tipo {}",
                 clusteredReports.size(), quorumRadiusMeters, incoming.getReportType());
 
-        if (clusteredReports.size() >= quorumCount) {
-            log.info("¡Quórum de consenso alcanzado! ({} reportes >= {} requeridos)",
-                    clusteredReports.size(), quorumCount);
-
-            // Calcular centroide ponderado de los reportes
-            double sumLat = 0.0;
-            double sumLon = 0.0;
-            for (CitizenReport r : clusteredReports) {
-                sumLat += r.getLatitude();
-                sumLon += r.getLongitude();
-            }
-            double centroidLat = sumLat / clusteredReports.size();
-            double centroidLon = sumLon / clusteredReports.size();
-
-            String clusterId = UUID.randomUUID().toString();
-            ValidatedAlert alert = new ValidatedAlert(
-                    clusterId,
-                    incoming.getReportType(),
-                    centroidLat,
-                    centroidLon,
-                    quorumRadiusMeters,
-                    clusteredReports.size(),
-                    Instant.now(),
-                    "ACTIVA"
-            );
-
-            // Persistir la alerta validada
-            alertRepository.save(alert);
-
-            // Actualizar el estado de cada reporte agrupado
-            for (CitizenReport r : clusteredReports) {
-                r.setStatus(ReportStatus.CONFIRMADO);
-                r.setClusterId(clusterId);
-                reportRepository.updateStatus(r.getId(), ReportStatus.CONFIRMADO, clusterId);
-            }
-
-            // Notificar a los observadores sobre la confirmación de la alerta
-            publisherPort.publishClusterConfirmed(new OutageClusterConfirmedEvent(alert));
+        if (clusteredReports.size() < quorumCount) {
+            return;
         }
+
+        List<ValidatedAlert> existingAlerts = alertRepository.findActiveNearby(
+                incoming.getLatitude(),
+                incoming.getLongitude(),
+                quorumRadiusMeters,
+                incoming.getReportType()
+        );
+
+        if (!existingAlerts.isEmpty()) {
+            ValidatedAlert existing = existingAlerts.get(0);
+            String clusterId = existing.getId();
+
+            for (CitizenReport r : clusteredReports) {
+                if (!clusterId.equals(r.getClusterId())) {
+                    existing.incrementReportCount();
+                    r.setStatus(ReportStatus.CONFIRMADO);
+                    r.setClusterId(clusterId);
+                    reportRepository.updateStatus(r.getId(), ReportStatus.CONFIRMADO, clusterId);
+                }
+            }
+            incoming.setStatus(ReportStatus.CONFIRMADO);
+            incoming.setClusterId(clusterId);
+
+            alertRepository.save(existing);
+            log.info("Alerta existente {} actualizada a {} reportes confirmados.",
+                    clusterId, existing.getReportCount());
+            return;
+        }
+
+        log.info("¡Quórum de consenso alcanzado! ({} reportes >= {} requeridos)",
+                clusteredReports.size(), quorumCount);
+
+        double sumLat = 0.0;
+        double sumLon = 0.0;
+        for (CitizenReport r : clusteredReports) {
+            sumLat += r.getLatitude();
+            sumLon += r.getLongitude();
+        }
+        double centroidLat = sumLat / clusteredReports.size();
+        double centroidLon = sumLon / clusteredReports.size();
+
+        String clusterId = UUID.randomUUID().toString();
+        ValidatedAlert alert = new ValidatedAlert(
+                clusterId,
+                incoming.getReportType(),
+                centroidLat,
+                centroidLon,
+                quorumRadiusMeters,
+                clusteredReports.size(),
+                Instant.now(),
+                "ACTIVA"
+        );
+
+        alertRepository.save(alert);
+
+        for (CitizenReport r : clusteredReports) {
+            r.setStatus(ReportStatus.CONFIRMADO);
+            r.setClusterId(clusterId);
+            reportRepository.updateStatus(r.getId(), ReportStatus.CONFIRMADO, clusterId);
+        }
+        incoming.setStatus(ReportStatus.CONFIRMADO);
+        incoming.setClusterId(clusterId);
+
+        publisherPort.publishClusterConfirmed(new OutageClusterConfirmedEvent(alert));
     }
 }

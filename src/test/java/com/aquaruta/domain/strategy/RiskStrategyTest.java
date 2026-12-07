@@ -46,6 +46,19 @@ class RiskStrategyTest {
     }
 
     @Test
+    @DisplayName("En condiciones totalmente secas y sin reportes, la cota baja no debe recibir penalización severa")
+    void testFloodStrategyNoSeverePenaltyWhenDry() {
+        RoadNode lowNode = new RoadNode(201L, 17.9850, -92.9100, 4.0);
+        RoadEdge edge = new RoadEdge("E2", 200L, 201L, "Paseo de la Choca", "secondary", 400.0, false, 40, 1.0);
+
+        double dryFloodWeight = floodStrategy.calculateWeight(edge, lowNode, 0.0, 0);
+        double normalWeight = normalStrategy.calculateWeight(edge, lowNode, 0.0, 0);
+
+        assertEquals(normalWeight, dryFloodWeight, 0.001,
+                "En clima seco sin reportes no debe penalizar severamente las calles bajas");
+    }
+
+    @Test
     @DisplayName("Si hay 3 o más reportes de anegamiento, el tramo debe considerarse bloqueado/impenetrable")
     void testBlockedEdgeWithActiveReports() {
         RoadNode node = new RoadNode(301L, 17.9800, -92.9200, 6.0);

@@ -29,12 +29,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 1. Inicializar mapa
     const mapManager = new MapManager('map').init();
 
+    const refreshReportsAndAlerts = async () => {
+        const [reports, alerts] = await Promise.all([
+            apiClient.getReports(),
+            apiClient.getActiveAlerts()
+        ]);
+        mapManager.renderReports(reports);
+        mapManager.renderAlerts(alerts);
+    };
+
     // 2. Inicializar controlador de rutas
     const routingUI = new RoutingUI(mapManager, showToast);
     routingUI.init();
 
     // 3. Inicializar panel de simulación (Modo Demo)
-    const simulationUI = new SimulationUI(mapManager, routingUI, showToast);
+    const simulationUI = new SimulationUI(mapManager, routingUI, showToast, refreshReportsAndAlerts);
     simulationUI.init();
 
     // 4. Gestión de pestañas (Enrutamiento vs Reporte Ciudadano)
@@ -77,7 +86,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (btnSubmitReport) {
         btnSubmitReport.addEventListener('click', async () => {
             const type = document.getElementById('report-type').value;
-            const desc = document.getElementById('report-desc').value;
+            const desc = document.getElementById('report-desc').value.trim();
             const lat = parseFloat(document.getElementById('report-lat').value);
             const lon = parseFloat(document.getElementById('report-lon').value);
 
@@ -98,10 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 mapManager.clearTempRadius();
 
                 // Recargar reportes y alertas
-                const reports = await apiClient.getReports();
-                const alerts = await apiClient.getActiveAlerts();
-                mapManager.renderReports(reports);
-                mapManager.renderAlerts(alerts);
+                await refreshReportsAndAlerts();
             } catch (err) {
                 console.error(err);
                 showToast('Error al enviar el reporte ciudadano', 'warning');
@@ -113,17 +119,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // 7. Carga inicial de datos desde backend
+    const statusDot = document.getElementById('conn-status-dot');
+    const statusText = document.getElementById('conn-status-text');
     try {
-        const reports = await apiClient.getReports();
-        const alerts = await apiClient.getActiveAlerts();
-        mapManager.renderReports(reports);
-        mapManager.renderAlerts(alerts);
+        const [, ingestionStatus] = await Promise.all([
+            refreshReportsAndAlerts(),
+            apiClient.getIngestionStatus()
+        ]);
 
-        const statusDot = document.getElementById('conn-status-dot');
-        const statusText = document.getElementById('conn-status-text');
-        if (statusDot) statusDot.style.background = '#10B981';
-        if (statusText) statusText.textContent = 'ONLINE (JGraphT RAM)';
+        const isMinimal = ingestionStatus?.source === 'FALLBACK_MINIMAL';
+        if (statusDot) {
+            statusDot.classList.remove('offline', 'online', 'degraded');
+            statusDot.classList.add(isMinimal ? 'degraded' : 'online');
+        }
+        if (statusText) {
+            const nodes = ingestionStatus?.nodesInRam ?? 0;
+            statusText.textContent = isMinimal
+                ? `RESPALDO MÍNIMO (${nodes} nodos)`
+                : `ONLINE (${ingestionStatus.source} · ${nodes} nodos)`;
+        }
     } catch (err) {
         console.warn('Conexión con el backend en espera:', err);
+        if (statusDot) {
+            statusDot.classList.remove('online', 'degraded');
+            statusDot.classList.add('offline');
+        }
+        if (statusText) statusText.textContent = 'OFFLINE (Sin conexión)';
     }
 });

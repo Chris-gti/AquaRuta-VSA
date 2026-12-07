@@ -81,39 +81,43 @@ CREATE TABLE IF NOT EXISTS validated_alerts (
 CREATE INDEX IF NOT EXISTS idx_validated_alerts_geom ON validated_alerts USING GIST (centroid_geom);
 CREATE INDEX IF NOT EXISTS idx_validated_alerts_status ON validated_alerts (status);
 
--- Semilla inicial de Cuadrantes Meteorológicos
+-- Semilla inicial de Cuadrantes Meteorológicos (partición exacta sin huecos ni solapamientos del BBox 17.9650..18.0150, -92.9650..-92.9050)
 INSERT INTO weather_cells (id, name, center_lat, center_lon, precipitation_mm_h, geom)
 VALUES 
     (
         'QUAD_NORTE', 
         'Cuadrante Norte - Tabasco 2000 / Carrizal', 
         18.0025, 
-        -92.9450, 
+        -92.9475, 
         0.0,
-        ST_GeomFromText('POLYGON((-92.9650 17.9900, -92.9350 17.9900, -92.9350 18.0150, -92.9650 18.0150, -92.9650 17.9900))', 4326)
+        ST_GeomFromText('POLYGON((-92.9650 17.9900, -92.9300 17.9900, -92.9300 18.0150, -92.9650 18.0150, -92.9650 17.9900))', 4326)
+    ),
+    (
+        'QUAD_SUR', 
+        'Cuadrante Sur - Tamulté / Atasta / Carlos Pellicer', 
+        17.9775, 
+        -92.9475, 
+        0.0,
+        ST_GeomFromText('POLYGON((-92.9650 17.9650, -92.9300 17.9650, -92.9300 17.9900, -92.9650 17.9900, -92.9650 17.9650))', 4326)
     ),
     (
         'QUAD_CENTRO', 
         'Cuadrante Centro - Zona Luz / Centro Histórico', 
         17.9900, 
-        -92.9250, 
+        -92.9238, 
         0.0,
-        ST_GeomFromText('POLYGON((-92.9350 17.9800, -92.9150 17.9800, -92.9150 18.0050, -92.9350 18.0050, -92.9350 17.9800))', 4326)
+        ST_GeomFromText('POLYGON((-92.9300 17.9650, -92.9175 17.9650, -92.9175 18.0150, -92.9300 18.0150, -92.9300 17.9650))', 4326)
     ),
     (
         'QUAD_GAVIOTAS', 
         'Cuadrante Este - Gaviotas / Margen Río Grijalva', 
-        17.9850, 
-        -92.9100, 
+        17.9900, 
+        -92.9113, 
         0.0,
-        ST_GeomFromText('POLYGON((-92.9150 17.9700, -92.8950 17.9700, -92.8950 18.0000, -92.9150 18.0000, -92.9150 17.9700))', 4326)
-    ),
-    (
-        'QUAD_SUR', 
-        'Cuadrante Sur - Tamulté / Atasta / Carlos Pellicer', 
-        17.9750, 
-        -92.9450, 
-        0.0,
-        ST_GeomFromText('POLYGON((-92.9650 17.9650, -92.9300 17.9650, -92.9300 17.9900, -92.9650 17.9900, -92.9650 17.9650))', 4326)
+        ST_GeomFromText('POLYGON((-92.9175 17.9650, -92.9050 17.9650, -92.9050 18.0150, -92.9175 18.0150, -92.9175 17.9650))', 4326)
     )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    center_lat = EXCLUDED.center_lat,
+    center_lon = EXCLUDED.center_lon,
+    geom = EXCLUDED.geom;

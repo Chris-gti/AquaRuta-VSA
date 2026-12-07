@@ -31,7 +31,12 @@ public class FloodResilientRiskStrategy implements RiskCalculationStrategy {
         double speedMps = (edge.getMaxspeed() * 1000.0) / 3600.0;
         double baseTimeSeconds = edge.getLengthMeters() / Math.max(5.0, speedMps);
 
-        // 1. Penalización topográfica por cota baja (m.s.n.m.)
+        // En condiciones totalmente secas y sin reportes de anegamiento cercanos, no aplicar penalización severa
+        if (localPrecipitationMmH <= 0.0 && activeFloodReportsNearby == 0) {
+            return baseTimeSeconds * edge.getBaseRiskFactor();
+        }
+
+        // 1. Penalización topográfica por cota baja (m.s.n.m.) ante lluvia o reportes activos
         double elevation = targetNode != null ? targetNode.getElevationMsnm() : 8.0;
         double elevationPenalty = 1.0;
         if (elevation < VILLAHERMOSA_CRITICAL_ELEVATION_MSNM) {
@@ -45,7 +50,7 @@ public class FloodResilientRiskStrategy implements RiskCalculationStrategy {
         if (localPrecipitationMmH > 0.0) {
             // Lluvias de más de 30 mm/h causan encharcamientos severos en Villahermosa
             double rainIntensity = localPrecipitationMmH / 20.0;
-            rainPenalty = 1.0 + (Math.pow(rainIntensity, 1.7) * elevationPenalty);
+            rainPenalty = 1.0 + Math.pow(rainIntensity, 1.7);
         }
 
         // 3. Penalización por reportes ciudadanos activos en la proximidad (1 o 2 reportes no confirmados)
@@ -56,7 +61,7 @@ public class FloodResilientRiskStrategy implements RiskCalculationStrategy {
             return BLOCKED_PENALTY_WEIGHT * 0.5; // Prácticamente intransitable
         }
 
-        return baseTimeSeconds * elevationPenalty * rainPenalty * reportPenalty;
+        return baseTimeSeconds * edge.getBaseRiskFactor() * elevationPenalty * rainPenalty * reportPenalty;
     }
 
     @Override

@@ -4,10 +4,12 @@
 import { apiClient } from './api-client.js';
 
 export class SimulationUI {
-    constructor(mapManager, routingUI, showToast) {
+    constructor(mapManager, routingUI, showToast, refreshReportsAndAlerts) {
         this.mapManager = mapManager;
         this.routingUI = routingUI;
         this.showToast = showToast;
+        this.refreshReportsAndAlerts = refreshReportsAndAlerts;
+        this.cellsById = new Map();
 
         this.panel = document.getElementById('panel-demo');
         this.toggleBtn = document.getElementById('btn-toggle-demo');
@@ -37,6 +39,11 @@ export class SimulationUI {
             this.closeBtn.addEventListener('click', () => {
                 this.panel.classList.add('collapsed');
             });
+        }
+
+        // Sincronizar slider al cambiar el cuadrante seleccionado
+        if (this.selectQuadrant) {
+            this.selectQuadrant.addEventListener('change', () => this.syncSliderWithSelectedQuadrant());
         }
 
         // Slider de precipitación
@@ -74,14 +81,12 @@ export class SimulationUI {
                     this.btnBurst.textContent = 'Simulando consenso...';
 
                     // Disparar en Zona Luz / Centro (17.9890, -92.9250)
-                    const burstData = await apiClient.triggerBurst('CORTE_AGUA', 17.9890, -92.9250, 3, 75.0);
+                    await apiClient.triggerBurst('CORTE_AGUA', 17.9890, -92.9250, 3, 75.0);
 
                     // Refrescar reportes y alertas
-                    const reports = await apiClient.getReports();
-                    const alerts = await apiClient.getActiveAlerts();
-
-                    this.mapManager.renderReports(reports);
-                    this.mapManager.renderAlerts(alerts);
+                    if (this.refreshReportsAndAlerts) {
+                        await this.refreshReportsAndAlerts();
+                    }
 
                     this.showToast('¡Consenso alcanzado! 3 reportes ciudadanos confirmaron corte de agua en radio de 200m', 'success');
                 } catch (err) {
@@ -108,6 +113,7 @@ export class SimulationUI {
                     this.showToast('Escenario restablecido a condiciones secas', 'info');
                 } catch (err) {
                     console.error(err);
+                    this.showToast('Error al restablecer la simulación', 'warning');
                 }
             });
         }
@@ -118,8 +124,10 @@ export class SimulationUI {
             await apiClient.injectRain(quadrantId, precipitationMmH);
             await this.refreshWeatherGrid();
             // Recalcular ruta activa para observar desvío A* en tiempo real
-            await this.routingUI.calculateRoute();
-            this.showToast(`Lluvia inyectada: ${precipitationMmH} mm/h en ${quadrantId}. Grafos recalculados.`, 'info');
+            const routeData = await this.routingUI.calculateRoute();
+            if (!routeData || !(routeData.blockedStreetsAvoided > 0)) {
+                this.showToast(`Lluvia inyectada: ${precipitationMmH} mm/h en ${quadrantId}. Grafos recalculados.`, 'info');
+            }
         } catch (err) {
             console.error(err);
             this.showToast('Error al inyectar lluvia simulada', 'warning');
@@ -129,9 +137,21 @@ export class SimulationUI {
     async refreshWeatherGrid() {
         try {
             const cells = await apiClient.getWeatherCells();
+            this.cellsById = new Map(cells.map(c => [c.id, c]));
             this.mapManager.renderQuadrants(cells);
+            this.syncSliderWithSelectedQuadrant();
         } catch (err) {
             console.error('Error al actualizar cuadrícula meteorológica:', err);
+        }
+    }
+
+    syncSliderWithSelectedQuadrant() {
+        if (!this.selectQuadrant || !this.sliderRain || !this.valRain) return;
+        const cell = this.cellsById.get(this.selectQuadrant.value);
+        if (cell) {
+            const rain = Number(cell.precipitationMmH || 0);
+            this.sliderRain.value = rain;
+            this.valRain.textContent = `${rain.toFixed(0)} mm/h`;
         }
     }
 }

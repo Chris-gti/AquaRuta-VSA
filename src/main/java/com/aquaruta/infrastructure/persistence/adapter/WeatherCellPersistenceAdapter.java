@@ -4,6 +4,7 @@ import com.aquaruta.domain.model.WeatherCell;
 import com.aquaruta.domain.repository.WeatherCellRepositoryPort;
 import com.aquaruta.infrastructure.persistence.entity.WeatherCellEntity;
 import com.aquaruta.infrastructure.persistence.repository.SpringDataWeatherCellRepository;
+import org.locationtech.jts.geom.Envelope;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -23,13 +24,11 @@ public class WeatherCellPersistenceAdapter implements WeatherCellRepositoryPort 
 
     @Override
     public WeatherCell save(WeatherCell cell) {
-        WeatherCellEntity entity = cellRepository.findById(cell.getId()).orElse(null);
-        if (entity != null) {
-            entity.setPrecipitationMmH(cell.getPrecipitationMmH());
-            entity.setLastUpdated(cell.getLastUpdated());
-            return toDomain(cellRepository.save(entity));
-        }
-        return cell;
+        WeatherCellEntity entity = cellRepository.findById(cell.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Cuadrante meteorológico no encontrado: " + cell.getId()));
+        entity.setPrecipitationMmH(cell.getPrecipitationMmH());
+        entity.setLastUpdated(cell.getLastUpdated());
+        return toDomain(cellRepository.save(entity));
     }
 
     @Override
@@ -53,13 +52,28 @@ public class WeatherCellPersistenceAdapter implements WeatherCellRepositoryPort 
     }
 
     private WeatherCell toDomain(WeatherCellEntity e) {
+        Double minLat = null;
+        Double minLon = null;
+        Double maxLat = null;
+        Double maxLon = null;
+        if (e.getGeom() != null) {
+            Envelope env = e.getGeom().getEnvelopeInternal();
+            minLat = env.getMinY();
+            minLon = env.getMinX();
+            maxLat = env.getMaxY();
+            maxLon = env.getMaxX();
+        }
         return new WeatherCell(
                 e.getId(),
                 e.getName(),
                 e.getCenterLat(),
                 e.getCenterLon(),
                 e.getPrecipitationMmH(),
-                e.getLastUpdated()
+                e.getLastUpdated(),
+                minLat,
+                minLon,
+                maxLat,
+                maxLon
         );
     }
 }

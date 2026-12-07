@@ -16,7 +16,7 @@ public interface SpringDataWeatherCellRepository extends JpaRepository<WeatherCe
 
     @Query(value = """
         SELECT * FROM weather_cells c 
-        WHERE ST_Contains(c.geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)) 
+        WHERE ST_Covers(c.geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)) 
         LIMIT 1
         """, nativeQuery = true)
     Optional<WeatherCellEntity> findContainingCellNative(@Param("lat") double lat, @Param("lon") double lon);

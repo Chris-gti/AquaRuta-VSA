@@ -152,7 +152,19 @@ body {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    background: var(--color-amber);
+}
+
+.status-dot.online {
     background: var(--color-emerald);
+}
+
+.status-dot.degraded {
+    background: var(--color-amber);
+}
+
+.status-dot.offline {
+    background: var(--color-crimson);
 }
 
 /* Panel Izquierdo: Enrutamiento y Reportes */

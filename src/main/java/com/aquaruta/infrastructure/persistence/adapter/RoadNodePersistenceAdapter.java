@@ -46,6 +46,11 @@ public class RoadNodePersistenceAdapter implements RoadNodeRepositoryPort {
     }
 
     @Override
+    public void deleteAll() {
+        nodeRepository.deleteAllInBatch();
+    }
+
+    @Override
     public long count() {
         return nodeRepository.count();
     }

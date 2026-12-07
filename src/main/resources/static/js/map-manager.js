@@ -32,7 +32,7 @@ export class MapManager {
         L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
 
         // Capa base oficial OpenStreetMap estándar (sin marcas de agua)
-        const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             maxZoom: 19
         }).addTo(this.map);
@@ -127,22 +127,20 @@ export class MapManager {
 
         quadrants.forEach(q => {
             const rain = q.precipitationMmH || 0;
-            let fillColor = '#3B82F6';
-            let fillOpacity = 0.05;
+            let fillColor = '#10B981';
+            let fillOpacity = 0.08;
 
             if (rain > 70) {
                 fillColor = '#EF4444';
                 fillOpacity = 0.25;
-            } else if (rain > 35) {
+            } else if (rain > 0) {
                 fillColor = '#F59E0B';
                 fillOpacity = 0.20;
-            } else if (rain > 0) {
-                fillColor = '#10B981';
-                fillOpacity = 0.12;
             }
 
-            // Coordenadas aproximadas del cuadrante
-            const bounds = this.getQuadrantBounds(q.id);
+            const bounds = (q.minLat != null && q.minLon != null && q.maxLat != null && q.maxLon != null)
+                    ? [[q.minLat, q.minLon], [q.maxLat, q.maxLon]]
+                    : this.getQuadrantBounds(q.id);
             if (bounds) {
                 const rect = L.rectangle(bounds, {
                     color: fillColor,
@@ -152,7 +150,7 @@ export class MapManager {
                     dashArray: rain > 40 ? '4, 4' : null
                 }).addTo(this.quadrantsLayer);
 
-                rect.bindTooltip(`<b>${q.name}</b><br>Lluvia: <b>${rain.toFixed(1)} mm/h</b>`, {
+                rect.bindTooltip(this.buildQuadrantTooltip(q.name, rain), {
                     permanent: false,
                     direction: 'center'
                 });
@@ -162,10 +160,10 @@ export class MapManager {
 
     getQuadrantBounds(quadrantId) {
         switch (quadrantId) {
-            case 'QUAD_NORTE': return [[17.9900, -92.9650], [18.0150, -92.9350]];
-            case 'QUAD_CENTRO': return [[17.9800, -92.9350], [18.0050, -92.9150]];
-            case 'QUAD_GAVIOTAS': return [[17.9700, -92.9150], [18.0000, -92.8950]];
+            case 'QUAD_NORTE': return [[17.9900, -92.9650], [18.0150, -92.9300]];
             case 'QUAD_SUR': return [[17.9650, -92.9650], [17.9900, -92.9300]];
+            case 'QUAD_CENTRO': return [[17.9650, -92.9300], [18.0150, -92.9175]];
+            case 'QUAD_GAVIOTAS': return [[17.9650, -92.9175], [18.0150, -92.9050]];
             default: return null;
         }
     }
@@ -186,13 +184,7 @@ export class MapManager {
                 fillOpacity: 0.9
             }).addTo(this.reportsLayer);
 
-            marker.bindPopup(`
-                <div style="font-size:12px; font-family:sans-serif;">
-                    <b style="color:${color};">${r.reportType}</b><br>
-                    <span>${r.description}</span><br>
-                    <small style="color:#64748B;">Estado: <b>${r.status}</b></small>
-                </div>
-            `);
+            marker.bindPopup(this.buildReportPopup(r, color));
         });
     }
 
@@ -210,15 +202,84 @@ export class MapManager {
                 dashArray: '6, 6'
             }).addTo(this.alertsLayer);
 
-            circle.bindPopup(`
-                <div style="font-size:12px; font-family:sans-serif;">
-                    <b style="color:#EF4444;">ALERTA CONFIRMADA POR QUÓRUM</b><br>
-                    <span>Tipo: <b>${a.alertType}</b></span><br>
-                    <span>Reportes validados: <b>${a.reportCount}</b> en radio de ${a.radiusMeters}m</span><br>
-                    <small style="color:#64748B;">Alerta Activa</small>
-                </div>
-            `);
+            circle.bindPopup(this.buildAlertPopup(a));
         });
+    }
+
+    buildQuadrantTooltip(name, rain) {
+        const container = document.createElement('div');
+        const title = document.createElement('b');
+        title.textContent = name || '';
+        container.appendChild(title);
+        container.appendChild(document.createElement('br'));
+        container.appendChild(document.createTextNode('Lluvia: '));
+        const rainVal = document.createElement('b');
+        rainVal.textContent = `${rain.toFixed(1)} mm/h`;
+        container.appendChild(rainVal);
+        return container;
+    }
+
+    buildReportPopup(r, color) {
+        const container = document.createElement('div');
+        container.style.fontSize = '12px';
+        container.style.fontFamily = 'sans-serif';
+
+        const typeEl = document.createElement('b');
+        typeEl.style.color = color;
+        typeEl.textContent = r.reportType || '';
+        container.appendChild(typeEl);
+        container.appendChild(document.createElement('br'));
+
+        const descEl = document.createElement('span');
+        descEl.textContent = r.description || '';
+        container.appendChild(descEl);
+        container.appendChild(document.createElement('br'));
+
+        const statusWrap = document.createElement('small');
+        statusWrap.style.color = '#64748B';
+        statusWrap.appendChild(document.createTextNode('Estado: '));
+        const statusBold = document.createElement('b');
+        statusBold.textContent = r.status || '';
+        statusWrap.appendChild(statusBold);
+        container.appendChild(statusWrap);
+
+        return container;
+    }
+
+    buildAlertPopup(a) {
+        const container = document.createElement('div');
+        container.style.fontSize = '12px';
+        container.style.fontFamily = 'sans-serif';
+
+        const header = document.createElement('b');
+        header.style.color = '#EF4444';
+        header.textContent = 'ALERTA CONFIRMADA POR QUÓRUM';
+        container.appendChild(header);
+        container.appendChild(document.createElement('br'));
+
+        const typeLine = document.createElement('span');
+        typeLine.appendChild(document.createTextNode('Tipo: '));
+        const typeBold = document.createElement('b');
+        typeBold.textContent = a.alertType || '';
+        typeLine.appendChild(typeBold);
+        container.appendChild(typeLine);
+        container.appendChild(document.createElement('br'));
+
+        const countLine = document.createElement('span');
+        countLine.appendChild(document.createTextNode('Reportes validados: '));
+        const countBold = document.createElement('b');
+        countBold.textContent = String(a.reportCount ?? 0);
+        countLine.appendChild(countBold);
+        countLine.appendChild(document.createTextNode(` en radio de ${a.radiusMeters ?? 200}m`));
+        container.appendChild(countLine);
+        container.appendChild(document.createElement('br'));
+
+        const footer = document.createElement('small');
+        footer.style.color = '#64748B';
+        footer.textContent = 'Alerta Activa';
+        container.appendChild(footer);
+
+        return container;
     }
 
     showTempRadius(lat, lon, radiusMeters = 200) {

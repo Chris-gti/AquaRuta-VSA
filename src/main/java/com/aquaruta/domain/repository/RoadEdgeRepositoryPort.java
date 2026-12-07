@@ -22,5 +22,7 @@ public interface RoadEdgeRepositoryPort {
 
     List<RoadEdge> findBySourceNodeId(Long sourceNodeId);
 
+    void deleteAll();
+
     long count();
 }

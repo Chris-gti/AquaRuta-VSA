@@ -13,7 +13,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:
@@ -46,9 +46,13 @@ aquaruta:
     quorum-count: 3
     window-hours: 2
   apis:
-    overpass-url: "https://overpass-api.de/api/interpreter"
+    overpass-urls:
+      - "https://overpass-api.de/api/interpreter"
+      - "https://overpass.kumi.systems/api/interpreter"
+      - "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    overpass-user-agent: "AquaRuta-VSA/1.0 (Villahermosa Flood-Resilient Routing)"
+    osm-snapshot-path: "classpath:data/villahermosa-osm.json"
     open-meteo-url: "https://api.open-meteo.com/v1/forecast"
-    open-elevation-url: "https://api.open-elevation.com/api/v1/lookup"
   simulation:
     demo-mode-enabled: true
 

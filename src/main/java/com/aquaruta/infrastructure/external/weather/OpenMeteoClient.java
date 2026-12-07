@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.Locale;
+
 /**
  * Cliente HTTP para la API meteorológica abierta Open-Meteo.
  */
@@ -29,7 +31,7 @@ public class OpenMeteoClient {
      */
     public double fetchCurrentPrecipitationMmH(double latitude, double longitude) {
         try {
-            String url = String.format("%s?latitude=%.4f&longitude=%.4f&current=precipitation",
+            String url = String.format(Locale.US, "%s?latitude=%.4f&longitude=%.4f&current=precipitation",
                     baseUrl, latitude, longitude);
             JsonNode response = restTemplate.getForObject(url, JsonNode.class);
 

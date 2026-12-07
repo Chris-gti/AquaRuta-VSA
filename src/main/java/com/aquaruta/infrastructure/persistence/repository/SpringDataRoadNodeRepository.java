@@ -14,6 +14,6 @@ import java.util.Optional;
 @Repository
 public interface SpringDataRoadNodeRepository extends JpaRepository<RoadNodeEntity, Long> {
 
-    @Query(value = "SELECT * FROM road_nodes n ORDER BY ST_Distance(n.geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)) ASC LIMIT 1", nativeQuery = true)
+    @Query(value = "SELECT * FROM road_nodes n ORDER BY n.geom <-> ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) ASC LIMIT 1", nativeQuery = true)
     Optional<RoadNodeEntity> findNearestNodeNative(@Param("lat") double lat, @Param("lon") double lon);
 }

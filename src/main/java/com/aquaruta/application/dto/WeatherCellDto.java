@@ -14,5 +14,14 @@ public record WeatherCellDto(
         double centerLat,
         double centerLon,
         double precipitationMmH,
-        Instant lastUpdated
-) {}
+        Instant lastUpdated,
+        Double minLat,
+        Double minLon,
+        Double maxLat,
+        Double maxLon
+) {
+    public WeatherCellDto(String id, String name, double centerLat, double centerLon,
+                          double precipitationMmH, Instant lastUpdated) {
+        this(id, name, centerLat, centerLon, precipitationMmH, lastUpdated, null, null, null, null);
+    }
+}

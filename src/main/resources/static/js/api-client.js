@@ -69,6 +69,12 @@ class ApiClient {
         if (!res.ok) throw new Error('Error al restablecer simulación');
         return await res.json();
     }
+
+    async getIngestionStatus() {
+        const res = await fetch(`${this.baseUrl}/api/v1/ingestion/status`);
+        if (!res.ok) throw new Error('Error al consultar estado del grafo');
+        return await res.json();
+    }
 }
 
 export const apiClient = new ApiClient();

@@ -24,6 +24,7 @@ public interface SpringDataCitizenReportRepository extends JpaRepository<Citizen
     @Query(value = """
         SELECT * FROM citizen_reports r 
         WHERE r.report_type = :#{#type.name()} 
+          AND r.status <> 'DESCARTADO'
           AND r.created_at >= :since 
           AND ST_DWithin(r.geom::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radiusMeters)
         """, nativeQuery = true)
@@ -34,7 +35,7 @@ public interface SpringDataCitizenReportRepository extends JpaRepository<Citizen
             @Param("type") ReportType type,
             @Param("since") Instant since);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CitizenReportEntity r SET r.status = :status, r.clusterId = :clusterId WHERE r.id = :id")
     void updateStatusAndCluster(@Param("id") String id, @Param("status") ReportStatus status, @Param("clusterId") String clusterId);
 }

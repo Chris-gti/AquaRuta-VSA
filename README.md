@@ -103,8 +103,6 @@ Al arrancar por primera vez, el servicio `MapIngestionService` cargará la red a
 
 ---
 
-
-
 ## 5. Documentación Adicional
 Para la memoria técnica completa, diagramas formales Mermaid (Arquitectura Hexagonal, Clases UML y Modelo ER), formulaciones matemáticas y documentación exhaustiva del código fuente, consulta:
 * [docs/DOCUMENTACION_TECNICA.md](docs/DOCUMENTACION_TECNICA.md): Delimitación geográfica, diagramas de arquitectura hexagonal, modelo entidad-relación PostGIS y funciones de impedancia hidráulica.

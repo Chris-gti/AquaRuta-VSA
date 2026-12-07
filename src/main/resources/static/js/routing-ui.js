@@ -124,7 +124,7 @@ export class RoutingUI {
     }
 
     async calculateRoute() {
-        if (!this.origin || !this.destination) return;
+        if (!this.origin || !this.destination) return null;
 
         try {
             const data = await apiClient.getRoute(
@@ -142,18 +142,28 @@ export class RoutingUI {
                 if (data.blockedStreetsAvoided > 0) {
                     this.showToast(`Ruta A* desvió el trayecto evitando ${data.blockedStreetsAvoided} tramos con riesgo de inundación`, 'warning');
                 }
+                return data;
             } else {
                 this.showToast('No se encontró ruta transitable entre los puntos seleccionados', 'warning');
+                return null;
             }
         } catch (e) {
             console.error(e);
             this.showToast('Error al calcular ruta con el servidor', 'warning');
+            return null;
         }
     }
 
     updateMetricsUI(data) {
         if (!this.metricsCard) return;
         this.metricsCard.style.display = 'block';
+
+        const strategyLabel = document.getElementById('route-strategy-name');
+        if (strategyLabel) {
+            strategyLabel.textContent = data.strategyUsed === 'FLOOD_RESILIENT_RISK_STRATEGY'
+                ? 'RESILIENTE A*'
+                : 'ESTÁNDAR A*';
+        }
 
         const distKm = (data.totalDistanceMeters / 1000.0).toFixed(2);
         document.getElementById('metric-dist').textContent = `${distKm} km`;

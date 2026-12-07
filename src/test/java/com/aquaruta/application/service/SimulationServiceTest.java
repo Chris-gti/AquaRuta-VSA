@@ -8,7 +8,6 @@ import com.aquaruta.domain.model.ReportStatus;
 import com.aquaruta.domain.model.ReportType;
 import com.aquaruta.domain.model.WeatherCell;
 import com.aquaruta.domain.repository.WeatherCellRepositoryPort;
-import com.aquaruta.infrastructure.graph.RoadNetworkGraph;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,8 +71,8 @@ class SimulationServiceTest {
             }
         };
 
-        RoadNetworkGraph roadNetwork = new RoadNetworkGraph();
-        simulationService = new SimulationService(fakeWeatherRepo, mockOutageService, roadNetwork);
+        WeatherGridService weatherGridService = new WeatherGridService(fakeWeatherRepo, null);
+        simulationService = new SimulationService(weatherGridService, mockOutageService, true);
     }
 
     @Test
@@ -86,6 +85,13 @@ class SimulationServiceTest {
                 .findFirst().orElseThrow();
 
         assertEquals(65.0, updated.getPrecipitationMmH(), 0.001);
+    }
+
+    @Test
+    @DisplayName("Debe lanzar IllegalArgumentException cuando el cuadrante no existe")
+    void testInjectRainUnknownQuadrantThrows() {
+        assertThrows(IllegalArgumentException.class,
+                () -> simulationService.injectRain(new SimulationRainDto("QUAD_INEXISTENTE", 50.0)));
     }
 
     @Test

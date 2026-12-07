@@ -9,8 +9,6 @@ import com.aquaruta.domain.model.CitizenReport;
 import com.aquaruta.domain.model.ValidatedAlert;
 import com.aquaruta.domain.repository.CitizenReportRepositoryPort;
 import com.aquaruta.domain.repository.ValidatedAlertRepositoryPort;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,8 +19,6 @@ import java.util.List;
  */
 @Service
 public class WaterOutageService {
-
-    private static final Logger log = LoggerFactory.getLogger(WaterOutageService.class);
 
     private final CitizenReportRepositoryPort reportRepository;
     private final ValidatedAlertRepositoryPort alertRepository;
@@ -51,7 +47,8 @@ public class WaterOutageService {
         CitizenReport saved = reportRepository.save(report);
         eventPublisher.publishReportReceived(new OutageReportEvent(saved));
 
-        return toDto(saved);
+        CitizenReport refreshed = reportRepository.findById(saved.getId()).orElse(saved);
+        return toDto(refreshed);
     }
 
     public List<ReportResponseDto> getAllReports() {

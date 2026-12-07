@@ -20,6 +20,8 @@ public interface RoadNodeRepositoryPort {
 
     List<RoadNode> findAll();
 
+    void deleteAll();
+
     long count();
 
     /**
